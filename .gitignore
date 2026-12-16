@@ -1,0 +1,11 @@
+# Real configuration and secrets: only the *.example files are tracked.
+.env
+config/
+tv/app/config.env
+*.keystore
+*.apk
+
+__pycache__/
+*.log
+.serena/
+.codebase-memory/

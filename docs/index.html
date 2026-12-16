@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rundown: All your calendars, synced into one view on any screen.</title>
+<meta name="description" content="Merges calendars from every service you use into one live schedule beside your to-dos, ready for any screen in your home or office.">
+<meta property="og:title" content="Rundown">
+<meta property="og:description" content="All your calendars, synced into one view on any screen.">
+<meta property="og:image" content="https://austin-rt.github.io/rundown/img/day-view.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238ea6ff'/%3E%3Crect x='7' y='8' width='18' height='4' rx='2' fill='%2307090d'/%3E%3Crect x='7' y='14' width='12' height='4' rx='2' fill='%2307090d'/%3E%3Crect x='7' y='20' width='15' height='4' rx='2' fill='%2307090d'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #07090d;
+    --panel: #0f141b;
+    --line: rgba(142, 166, 255, 0.10);
+    --ink: #eef1f6;
+    --ink-2: #a4aec0;
+    --ink-3: #6b7587;
+    --accent: #8ea6ff;
+    --violet: #a78bfa;
+    --hair: rgba(255,255,255,0.08);
+    --maxw: 1160px;
+    --mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.6; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+  a { color: inherit; }
+
+  .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: var(--bg); }
+  .grid {
+    position: absolute; inset: -2px;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 46px 46px;
+    mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 80%);
+    -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 80%);
+  }
+  .glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.5; }
+  .glow.a { width: 620px; height: 620px; background: radial-gradient(circle, rgba(142,166,255,0.5), transparent 65%); top: -220px; left: -160px; }
+  .glow.b { width: 560px; height: 560px; background: radial-gradient(circle, rgba(167,139,250,0.4), transparent 65%); top: 120px; right: -200px; }
+  main { position: relative; z-index: 1; }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 11px; font-weight: 800; letter-spacing: -0.02em; font-size: 24px; text-decoration: none; }
+  .mark { width: 30px; height: 30px; flex: none; filter: drop-shadow(0 3px 10px rgba(142,166,255,0.45)); }
+
+  .btn { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 650; font-size: 15px; padding: 12px 18px; border-radius: 13px; border: 1px solid var(--hair); background: rgba(255,255,255,0.05); color: var(--ink); transition: border-color .15s ease; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: #0a0e16; border-color: var(--accent); }
+  .btn svg { flex: none; }
+  .nav-cta { padding: 9px 16px; font-size: 14px; }
+
+  .hero { padding: 40px 0 20px; text-align: center; }
+  .eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin: 0 0 20px; }
+  h1 { font-size: clamp(38px, 7vw, 80px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 850; margin: 0 auto; max-width: 980px; text-wrap: balance; }
+  h1 .accent { background: linear-gradient(105deg, var(--accent) 10%, var(--violet) 90%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { max-width: 660px; margin: 24px auto 0; font-size: clamp(17px, 2.4vw, 21px); color: var(--ink-2); text-wrap: pretty; }
+  .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 30px; }
+
+  .tv { position: relative; border-radius: 16px; background: linear-gradient(#1a2029, #0e131a); padding: 10px 10px 14px; box-shadow: 0 40px 90px -34px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.07) inset; }
+  .tv::after { content: ""; position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 36px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.14); }
+  .tv img { display: block; width: 100%; height: auto; border-radius: 8px; background: #000; }
+  .hero .tv { max-width: 1040px; margin: 56px auto 0; box-shadow: 0 50px 100px -30px rgba(0,0,0,0.95), 0 0 80px -20px rgba(142,166,255,0.35), 0 0 0 1px rgba(255,255,255,0.07) inset; }
+  .note { margin: 14px auto 0; max-width: 720px; text-align: center; font-size: 13px; color: var(--ink-3); }
+
+  section { padding: 96px 0 10px; }
+  .band-head { text-align: center; max-width: 700px; margin: 0 auto 46px; }
+  .kicker { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--violet); margin: 0 0 14px; }
+  h2 { font-size: clamp(28px, 4.6vw, 42px); letter-spacing: -0.03em; line-height: 1.1; margin: 0; font-weight: 800; text-wrap: balance; }
+  .band-head p { color: var(--ink-2); font-size: 17px; margin: 16px 0 0; }
+
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
+  figure { margin: 0; }
+  figcaption { margin: 14px 4px 0; font-size: 14.5px; color: var(--ink-2); }
+  figcaption b { color: var(--ink); font-weight: 650; }
+  .quad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 26px; }
+  .quad .tv { padding: 8px 8px 11px; border-radius: 13px; }
+  .triple { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+  .triple .tv { padding: 7px 7px 10px; border-radius: 12px; }
+
+  .grid-f { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: linear-gradient(180deg, var(--panel), rgba(15,20,27,0.4)); border: 1px solid var(--hair); border-radius: 18px; padding: 26px 24px; }
+  .card .ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(142,166,255,0.12); margin-bottom: 16px; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.01em; }
+  .card p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
+
+  .split { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 40px; align-items: center; }
+  .split h2 { text-align: left; }
+  .split p { color: var(--ink-2); font-size: 17px; }
+  .col-shot { max-width: 360px; margin: 0 auto; }
+  .col-shot img { display: block; width: 100%; border-radius: 14px; border: 1px solid var(--hair); }
+
+  .closer { padding: 110px 0 30px; text-align: center; }
+  .closer h2 { max-width: 640px; margin: 0 auto; }
+  .closer .cta-row { margin-top: 34px; }
+
+  footer { border-top: 1px solid var(--hair); margin-top: 80px; padding: 34px 0 56px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+  .foot .brand { font-size: 17px; }
+  .foot .mark { width: 24px; height: 24px; }
+  .foot-links { display: flex; gap: 22px; flex-wrap: wrap; }
+  .foot-links a { color: var(--ink-2); text-decoration: none; font-size: 14px; }
+  .foot-links a:hover { color: var(--accent); }
+  .copy { color: var(--ink-3); font-size: 13px; width: 100%; margin-top: 22px; }
+
+  @media (max-width: 860px) {
+    .grid-f, .triple { grid-template-columns: 1fr; }
+    .pair, .quad { grid-template-columns: 1fr; }
+    .split { grid-template-columns: 1fr; }
+    .split h2 { text-align: center; }
+    section { padding-top: 72px; }
+  }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><div class="grid"></div><div class="glow a"></div><div class="glow b"></div></div>
+
+<main>
+  <div class="wrap">
+    <div class="topbar">
+      <a class="brand" href="#top" id="top">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#8ea6ff"/><rect x="7" y="8" width="18" height="4" rx="2" fill="#07090d"/><rect x="7" y="14" width="12" height="4" rx="2" fill="#07090d"/><rect x="7" y="20" width="15" height="4" rx="2" fill="#07090d"/></svg>
+        <span>Rundown</span>
+      </a>
+      <a class="btn nav-cta" href="https://github.com/austin-rt/rundown">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+    </div>
+
+    <div class="hero">
+      <p class="eyebrow">Calendars and to-dos, on the big screen</p>
+      <h1>All your calendars, <span class="accent">synced into one view</span> on any screen.</h1>
+      <p class="lede">Merges calendars from every service you use into one live schedule beside your to-dos, ready for any screen in your home or office.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="https://github.com/austin-rt/rundown">View on GitHub</a>
+        <a class="btn" href="https://github.com/austin-rt/rundown#readme">Read the setup guide</a>
+        <a class="btn" href="https://github.com/austin-rt/rundown#try-it-with-made-up-data">Try the demo</a>
+      </div>
+      <div class="tv"><img src="img/day-view.png" width="1920" height="1080" alt="Rundown's day view on a TV: a timeline of overlapping meetings from several calendars, with the to-do list beside it"></div>
+      <p class="note">Every screenshot on this page is the real app at 1080p, running on made-up data for an imaginary studio.</p>
+    </div>
+  </div>
+
+  <section id="views">
+    <div class="wrap">
+      <div class="band-head">
+        <p class="kicker">Day and week</p>
+        <h2>The whole schedule, at a glance.</h2>
+        <p>Overlapping meetings sit side by side. All-day events stay pinned on top. Switch to the week when you want the bigger picture.</p>
+      </div>
+      <div class="pair">
+        <figure>
+          <div class="tv"><img src="img/day-view.png" loading="lazy" width="1920" height="1080" alt="The day view with now in the middle of the timeline"></div>
+          <figcaption><b>Day view.</b> A continuous timeline with now in the middle, past hours fading above and the next ones below.</figcaption>
+        </figure>
+        <figure>
+          <div class="tv"><img src="img/week-view.png" loading="lazy" width="1920" height="1080" alt="The week view, Monday to Sunday, with today outlined"></div>
+          <figcaption><b>Week view.</b> Monday to Sunday in one screen, colour-coded by calendar, with today outlined.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="todos">
+    <div class="wrap">
+      <div class="split">
+        <div>
+          <p class="kicker">Beside the schedule</p>
+          <h2>Your to-dos, right where you look.</h2>
+          <p>Action items from your meeting notes sit in their own column, with the meeting they came from and a deadline. Overdue ones turn red. Tick one off from the couch and it saves back to where it came from.</p>
+        </div>
+        <div class="col-shot"><img src="img/todo-column.png" loading="lazy" alt="The to-do column: two overdue items, two due soon and one ticked off"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="live">
+    <div class="wrap">
+      <div class="band-head">
+        <p class="kicker">Always current</p>
+        <h2>Changes show up while you watch.</h2>
+        <p>The server pushes every change to every open screen. A new meeting lands on the timeline and a new to-do lands in the list, with nothing to refresh.</p>
+      </div>
+      <div class="triple">
+        <figure>
+          <div class="tv"><img src="img/live-update-before.png" loading="lazy" width="1920" height="1080" alt="Before: the afternoon is open after the customer interviews"></div>
+          <figcaption><b>Before.</b> Afternoon free after the interviews.</figcaption>
+        </figure>
+        <figure>
+          <div class="tv"><img src="img/live-update.png" loading="lazy" width="1920" height="1080" alt="A new Launch review meeting has appeared on the timeline and a confirmation toast says Up to date"></div>
+          <figcaption><b>A meeting arrives.</b> It appears on the timeline and a toast confirms the screen is up to date.</figcaption>
+        </figure>
+        <figure>
+          <div class="tv"><img src="img/live-update-todo.png" loading="lazy" width="1920" height="1080" alt="A new to-do, Send the launch review notes, has appeared in the list and the count has gone from four to five"></div>
+          <figcaption><b>A to-do arrives.</b> It joins the list in deadline order and the count updates.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="remote">
+    <div class="wrap">
+      <div class="band-head">
+        <p class="kicker">Made for the remote</p>
+        <h2>The arrows and OK are the whole interface.</h2>
+        <p>Focus moves with the arrow keys. A double press jumps a day. A long press of OK opens a speed dial. Back always returns you to now.</p>
+      </div>
+      <div class="quad">
+        <figure>
+          <div class="tv"><img src="img/todo-focus.png" loading="lazy" width="1920" height="1080" alt="The first to-do is highlighted with a blue outline"></div>
+          <figcaption><b>Right</b> moves focus into the to-do list. OK ticks the highlighted item.</figcaption>
+        </figure>
+        <figure>
+          <div class="tv"><img src="img/focus-now-button.png" loading="lazy" width="1920" height="1080" alt="Scrolled to the future, the header turns blue and a highlighted Now button appears"></div>
+          <figcaption><b>Up and Down</b> scroll time. Away from now the header turns blue, and a double press of Up focuses the Now button.</figcaption>
+        </figure>
+        <figure>
+          <div class="tv"><img src="img/focus-dial.png" loading="lazy" width="1920" height="1080" alt="The speed dial open in the corner, with To-dos, Week view, Now, Calendars and Resync"></div>
+          <figcaption><b>Long press OK</b> opens the speed dial: To-dos, Week view, Now, Calendars and Resync.</figcaption>
+        </figure>
+        <figure>
+          <div class="tv"><img src="img/focus-dial-calendars.png" loading="lazy" width="1920" height="1080" alt="The dial's Calendars page, listing five calendars with ticks"></div>
+          <figcaption><b>Calendars</b> lists every source. Hide the ones you don't want on this screen.</figcaption>
+        </figure>
+      </div>
+      <div class="pair" style="margin-top:26px">
+        <figure>
+          <div class="tv"><img src="img/focus-week-day.png" loading="lazy" width="1920" height="1080" alt="In the week view a different day is highlighted with a blue outline"></div>
+          <figcaption><b>In the week view</b> the arrows move the highlighted day. OK opens it.</figcaption>
+        </figure>
+        <figure style="align-self:center">
+          <p style="margin:0;color:var(--ink-2);font-size:16px;padding:0 6px">The Android TV app starts at boot, keeps Rundown full screen, stays on Wi-Fi, and wakes and sleeps the screen on a weekday schedule. Any browser works too.</p>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <div class="wrap">
+      <div class="band-head">
+        <p class="kicker">The good stuff</p>
+        <h2>Everything on one screen, nothing to babysit.</h2>
+      </div>
+      <div class="grid-f">
+        <div class="card"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8ea6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5"/></svg></div><h3>Every calendar, one schedule</h3><p>Google Calendar through its API, plus anything that publishes an iCal link: Outlook, iCloud, Fastmail and more.</p></div>
+        <div class="card"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8ea6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7"/></svg></div><h3>Live, not polled</h3><p>Changes stream to every open screen over server-sent events. A Live badge tells you the connection is healthy.</p></div>
+        <div class="card"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8ea6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></div><h3>Day and week views</h3><p>A timeline centred on now, overlapping events side by side, an all-day strip, and a Monday to Sunday week.</p></div>
+        <div class="card"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8ea6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.4 2.4 4.6-5.3"/></svg></div><h3>To-dos beside it</h3><p>Action items with deadlines and an overdue flag, ticked off straight from the remote.</p></div>
+        <div class="card"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8ea6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><h3>Any screen</h3><p>An Android TV app for the living room or the break room, and a plain web page for everything else.</p></div>
+        <div class="card"><div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8ea6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg></div><h3>Free and self-hosted</h3><p>One Docker container that runs on a Raspberry Pi or any small server you already have.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="closer">
+    <div class="wrap">
+      <p class="kicker" style="color:var(--accent)">Put it on the wall</p>
+      <h2>See everything. Open nothing.</h2>
+      <div class="cta-row">
+        <a class="btn primary" href="https://github.com/austin-rt/rundown">View on GitHub</a>
+        <a class="btn" href="https://github.com/austin-rt/rundown/blob/main/tv/app/README.md">Android TV app</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap foot">
+      <a class="brand" href="#top">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#8ea6ff"/><rect x="7" y="8" width="18" height="4" rx="2" fill="#07090d"/><rect x="7" y="14" width="12" height="4" rx="2" fill="#07090d"/><rect x="7" y="20" width="15" height="4" rx="2" fill="#07090d"/></svg>
+        <span>Rundown</span>
+      </a>
+      <div class="foot-links">
+        <a href="https://github.com/austin-rt/rundown">Source</a>
+        <a href="https://github.com/austin-rt/rundown#readme">Setup guide</a>
+        <a href="https://github.com/austin-rt/rundown/blob/main/tv/app/README.md">Android TV app</a>
+      </div>
+      <div class="copy">&copy; 2026 Rundown.</div>
+    </div>
+  </footer>
+</main>
+</body>
+</html>

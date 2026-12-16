@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Company (Google)",
+    "type": "ics",
+    "url": "http://localhost:9100/feeds/company.ics",
+    "color": "#3b82f6"
+  },
+  {
+    "name": "Design (iCloud)",
+    "type": "ics",
+    "url": "http://localhost:9100/feeds/design.ics",
+    "color": "#a855f7"
+  },
+  {
+    "name": "Engineering (Outlook)",
+    "type": "ics",
+    "url": "http://localhost:9100/feeds/engineering.ics",
+    "color": "#10b981"
+  },
+  {
+    "name": "Sales (Fastmail)",
+    "type": "ics",
+    "url": "http://localhost:9100/feeds/sales.ics",
+    "color": "#f59e0b"
+  },
+  {
+    "name": "Studio rooms",
+    "type": "ics",
+    "url": "http://localhost:9100/feeds/studio.ics",
+    "color": "#ef4444"
+  }
+]

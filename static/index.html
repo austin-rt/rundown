@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rundown</title>
+<link rel="icon" href="data:,">
+<script>
+  // Bootstrap's colour modes follow the OS setting; dark unless the device asks for light.
+  document.documentElement.dataset.bsTheme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/bootstrap.min.css">
+<style>
+  :root {
+    font-size: 2.3vh; /* scale with the screen so a 540dp TV viewport and a 1080p monitor render the same layout */
+    --bs-body-font-family: Inter, Roboto, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    --bs-body-font-size: 1rem;
+    --gutter: 4.2rem;
+  }
+  [data-bs-theme=dark] {
+    --bs-body-bg: #07090d; --bs-body-color: #eef1f6; --bs-secondary-color: rgb(238 241 246 / 0.5);
+    --page-glow: radial-gradient(1200px 600px at 15% -10%, rgb(76 110 245 / 0.16), transparent 60%),
+                 radial-gradient(900px 500px at 110% 110%, rgb(168 85 247 / 0.10), transparent 60%);
+    --panel-bg: rgb(255 255 255 / 0.035); --panel-line: rgb(255 255 255 / 0.07); --grid-line: rgb(255 255 255 / 0.055);
+    --midnight-line: rgb(255 255 255 / 0.22); --event-text: #f5f7fb; --tint: 0.22; --now: #ff5d73; --accent: #8ea6ff;
+    --past: #8b93a3; --future: #5b9dff; --dial-bg: #151a24;
+  }
+  [data-bs-theme=light] {
+    --bs-body-bg: #f4f6fb; --bs-body-color: #10141c; --bs-secondary-color: rgb(16 20 28 / 0.5);
+    --page-glow: radial-gradient(1200px 600px at 15% -10%, rgb(76 110 245 / 0.10), transparent 60%);
+    --panel-bg: rgb(255 255 255 / 0.85); --panel-line: rgb(16 20 28 / 0.08); --grid-line: rgb(16 20 28 / 0.07);
+    --midnight-line: rgb(16 20 28 / 0.25); --event-text: #10141c; --tint: 0.16; --now: #e5354f; --accent: #3b5bdb;
+    --past: #6b7280; --future: #2563eb; --dial-bg: #ffffff;
+  }
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; padding: 1.2rem 1.5rem 1.3rem; background: var(--page-glow), var(--bs-body-bg);
+    letter-spacing: -0.011em; -webkit-font-smoothing: antialiased; }
+
+  header { display: flex; align-items: flex-end; justify-content: space-between; padding: 0 0.2rem 1rem; }
+  #weekday { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bs-secondary-color); }
+  #date { font-size: 1.9rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.025em; }
+  #clock { font-size: 3rem; font-weight: 300; line-height: 0.95; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; text-align: right; }
+  #toasts { position: fixed; left: 50%; top: 1.2rem; transform: translateX(-50%); z-index: 10; display: flex; flex-direction: column; gap: 0.5rem; align-items: center; }
+  #live { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.45rem; float: right; font-size: 0.62rem; font-weight: 500;
+    color: var(--bs-secondary-color); padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--panel-bg); border: 1px solid var(--panel-line); }
+  #live::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: #34d399; box-shadow: 0 0 0.5rem #34d399; }
+  #live[hidden] { display: none; }
+  .toast { display: flex; align-items: center; gap: 0.6rem; width: auto; max-width: 30rem; padding: 0.6rem 0.9rem; border-radius: 0.8rem;
+    font-size: 0.72rem; font-weight: 500; color: var(--bs-body-color); background: var(--bs-body-bg); border: 1px solid var(--panel-line);
+    box-shadow: 0 0.6rem 2rem rgb(0 0 0 / 0.45); opacity: 0; transform: translateY(-0.6rem); transition: opacity 0.25s, transform 0.25s; }
+  .toast.show { opacity: 1; transform: none; }
+  .toast::before { content: ""; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--accent); }
+  .toast.error::before { background: var(--now); box-shadow: 0 0 0.5rem var(--now); }
+  .toast.ok::before { background: #34d399; }
+  .toast.busy::before { width: 0.9rem; height: 0.9rem; background: none; border: 2px solid rgb(142 166 255 / 0.25);
+    border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+
+  main { flex: 1; min-height: 0; display: flex; gap: 1.1rem; }
+  .panel { min-width: 0; border-radius: 1.1rem; background: var(--panel-bg); border: 1px solid var(--panel-line);
+    backdrop-filter: blur(12px); overflow: hidden; }
+  #cal { flex: 3; display: flex; flex-direction: column; }
+
+  #allday { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.7rem 0.9rem 0.7rem var(--gutter); border-bottom: 1px solid var(--panel-line); }
+  #allday:empty { display: none; }
+  #allday .ev { position: static; flex: 1 1 100%; padding: 0.25rem 0.7rem; }
+
+  #timeline { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .hour { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--grid-line); margin-left: var(--gutter); }
+  .hour span { position: absolute; right: calc(100% + 0.7rem); top: -0.5em; font-size: 0.62rem; font-weight: 500; line-height: 1;
+    color: var(--bs-secondary-color); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .hour.midnight { border-top-color: var(--midnight-line); }
+  .hour.midnight b { position: absolute; left: 0.6rem; top: -0.75em; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.6rem;
+    font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); background: var(--bs-body-bg);
+    border: 1px solid var(--midnight-line); line-height: 1.2; z-index: 3; }
+
+  #events { position: absolute; inset: 0 0.8rem 0 calc(var(--gutter) + 0.5rem); }
+  .ev { position: absolute; overflow: hidden; border-radius: 0.55rem; padding: 0.28rem 0.6rem; color: var(--event-text);
+    background: var(--ev-tint); box-shadow: inset 0.24rem 0 0 var(--ev); display: flex; flex-wrap: nowrap; align-items: baseline;
+    align-content: flex-start; column-gap: 0.55rem; font-size: 0.8rem; line-height: 1.25; }
+  .ev.past { opacity: 0.45; }
+  .ev.cancelled .ev-title, .ev.cancelled .ev-time { text-decoration: line-through; }
+  .ev.short { flex-wrap: nowrap; align-items: center; white-space: nowrap; padding-top: 0; padding-bottom: 0; }
+  .ev-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .ev-time { flex: none; margin-left: auto; font-size: 0.68rem; font-weight: 500; opacity: 0.7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  #now { position: absolute; left: var(--gutter); right: 0; height: 2px; margin-top: -1px; z-index: 2; }
+  #now::before { content: ""; position: absolute; left: -0.3rem; top: 50%; width: 0.6rem; height: 0.6rem; transform: translateY(-50%);
+    border-radius: 50%; }
+
+  #tasks { flex: 1; display: flex; flex-direction: column; }
+  #week { display: none; flex: 1; min-height: 0; padding: 0.6rem; gap: 0.5rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  #cal.week-mode #week { display: grid; }
+  #cal.week-mode #timeline, #cal.week-mode #allday { display: none; }
+  .day { display: flex; flex-direction: column; gap: 0.3rem; min-height: 0; overflow: hidden; padding: 0.55rem 0.6rem;
+    border: 1px solid var(--panel-line); border-radius: 0.8rem; }
+  .day.today { border-color: var(--now); }
+  .day h3 { margin: 0 0 0.15rem; font-size: 0.8rem; font-weight: 600; }
+  .day.today h3 { color: var(--now); }
+  .day.selected { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: rgb(142 166 255 / 0.06); }
+  .day.week-label { justify-content: center; align-items: center; font-size: 1.1rem; font-weight: 600; border-style: dashed; }
+  #week .ev { position: static; flex: none; padding: 0.15rem 0.5rem; font-size: 0.68rem; }
+  #today:focus { outline: none; background: var(--when); color: #fff; box-shadow: 0 0 0 3px rgb(255 255 255 / 0.35); }
+  #today { align-self: center; padding: 0.35rem 1.1rem; border-radius: 999px; border: 1px solid var(--when);
+    background: transparent; color: var(--when); font: inherit; font-weight: 600; }
+
+  /* The now bar and the header follow the time in view: red at the present, grey in the past, blue in the future. */
+  body { --when: var(--now); }
+  body[data-when=past] { --when: var(--past); }
+  body[data-when=future] { --when: var(--future); }
+  #now, #now::before { background: var(--when); box-shadow: 0 0 0.6rem var(--when); }
+  body:not([data-when=now]) #now, body:not([data-when=now]) #now::before { box-shadow: none; }
+  body:not([data-when=now]) #clock, body:not([data-when=now]) #date { color: var(--when); }
+
+  /* Long-press OK opens a speed dial in the bottom-right corner; its actions stack above the cog. */
+  #dial { position: fixed; right: 2.2rem; bottom: 2rem; z-index: 20; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 0.7rem; }
+  #dial-fab { width: 3.4rem; height: 3.4rem; border-radius: 50%; display: grid; place-items: center; color: var(--bs-body-color);
+    background: var(--dial-bg); border: 1px solid var(--panel-line); box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.4);
+    opacity: 0; transition: opacity 0.2s, transform 0.25s, background 0.2s; }
+  #dial.open #dial-fab { opacity: 1; transform: rotate(90deg); background: var(--accent); color: #fff; }
+  #dial-actions { display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 0.55rem; }
+  .dial-item { display: flex; align-items: center; gap: 0.7rem; opacity: 0; transform: translateY(0.8rem) scale(0.9);
+    transition: opacity 0.18s, transform 0.18s; transition-delay: calc(var(--i) * 30ms); }
+  #dial.open .dial-item { opacity: 1; transform: none; }
+  .dial-item span { padding: 0.35rem 0.8rem; border-radius: 0.6rem; font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+    color: var(--bs-body-color); background: var(--dial-bg); border: 1px solid var(--panel-line); box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.35); }
+  .dial-item i { width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; color: var(--bs-body-color);
+    background: var(--dial-bg); border: 1px solid var(--panel-line); box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.35); }
+  .dial-item.selected i { background: var(--accent); color: #fff; border-color: var(--accent); transform: scale(1.12); }
+  .dial-item.selected span { border-color: var(--accent); }
+  .dial-item.off i { opacity: 0.45; }
+  #dial svg { width: 55%; height: 55%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #tasks h2 { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 1rem 1.1rem 0.6rem;
+    font-size: 0.75rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bs-secondary-color); }
+  #task-count { font-size: 0.65rem; letter-spacing: 0; padding: 0.1rem 0.5rem; border-radius: 999px;
+    background: rgb(76 110 245 / 0.2); color: var(--accent); }
+  #task-count:empty { display: none; }
+  #task-list { list-style: none; margin: 0; padding: 0 0.6rem; overflow: hidden; flex: 1; }
+  #task-list li { display: flex; gap: 0.7rem; padding: 0.7rem 0.5rem; font-size: 0.82rem; line-height: 1.4; border-radius: 0.6rem; }
+  #task-list li + li { border-top: 1px solid var(--panel-line); }
+  #task-list li:focus { outline: none; background: rgb(142 166 255 / 0.1); box-shadow: inset 0 0 0 2px var(--accent); }
+  #timeline:focus { outline: none; }
+  /* A to-do's circle: empty while open, spinning while Wave saves a change, filled with a tick once done. */
+  .check { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.05rem; border-radius: 50%; border: 2px solid var(--accent);
+    display: grid; place-items: center; }
+  .check svg { width: 70%; height: 70%; fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  #task-list li.done .check { background: var(--accent); }
+  #task-list li.done .check svg { opacity: 1; }
+  #task-list li.pending .check { border-color: rgb(142 166 255 / 0.25); border-top-color: var(--accent); background: none;
+    animation: spin 0.8s linear infinite; }
+  #task-list li.pending .check svg { opacity: 0; }
+  #task-list li.pending .task-text { opacity: 0.6; }
+  #task-list li.done .task-text { text-decoration: line-through; opacity: 0.5; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #task-list .meta { font-size: 0.65rem; margin-top: 0.25rem; color: var(--bs-secondary-color); }
+  #task-list .meta + .meta { margin-top: 0.1rem; }
+  #task-list .overdue { color: var(--now); }
+  #task-note { padding: 0 1.1rem 1rem; font-size: 0.75rem; color: var(--bs-secondary-color); }
+  #task-note:empty:not(.loading) { display: none; }
+  /* While the list loads, its spinner takes the whole panel below the heading, centred both ways. */
+  #tasks.loading #task-list { display: none; }
+  #tasks.loading #task-note { flex: 1; display: grid; place-items: center; padding: 0; }
+  #task-note.loading::before { content: ""; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+    border: 2px solid rgb(142 166 255 / 0.25); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+  #task-note.alert { color: var(--now); }
+</style>
+</head>
+<body>
+<header>
+  <div><div id="weekday"></div><div id="date"></div></div>
+  <button id="today" hidden>Now</button>
+  <div><div id="clock"></div><div id="live" hidden>Live</div></div>
+</header>
+<main>
+  <div id="cal" class="panel"><div id="allday"></div><div id="timeline"><div id="grid"></div><div id="events"></div><div id="now"></div></div><div id="week"></div></div>
+  <aside id="tasks" class="panel"><h2>To do <span id="task-count"></span></h2><ul id="task-list"></ul><div id="task-note"></div></aside>
+</main>
+<div id="toasts" aria-live="polite"></div>
+<div id="dial"><div id="dial-fab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div><div id="dial-actions"></div></div>
+<script>
+// A continuous timeline: now stays in the middle, past hours above, coming hours below, straight across midnight.
+const params = new URLSearchParams(location.search);
+const clamp = (v, lo, hi, fallback) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+const HOURS_VISIBLE = clamp(parseFloat(params.get('hours')), 2, 24, 10);   // hours on screen at once, ?hours=N
+const HOUR = 3600 * 1000;
+const RETRY_MS = 60 * 1000;
+const RELOAD_MS = 6 * 60 * 60 * 1000;
+
+const localDate = (d = new Date()) =>
+  [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+const timeFmt = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+const fmtTime = (d) => d.toLocaleTimeString([], timeFmt);
+
+// Toasts: one per key, replaced in place; error toasts stay until cleared, others fade after a few seconds.
+const toastsEl = document.getElementById('toasts');
+const toasts = {};
+function toast(key, text, tone = '') {
+  let el = toasts[key];
+  if (!text) {
+    if (el) { el.classList.remove('show'); setTimeout(() => el.remove(), 300); delete toasts[key]; }
+    return;
+  }
+  if (!el) {
+    el = toasts[key] = document.createElement('div');
+    toastsEl.append(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+  }
+  el.className = 'toast show ' + tone;
+  el.textContent = text;
+  clearTimeout(el.hideTimer);
+  if (tone !== 'error' && tone !== 'busy') el.hideTimer = setTimeout(() => toast(key, ''), 4000);
+}
+// The Live badge shows only while the stream is connected and no error toast is up.
+let connected = false;
+function updateLive() {
+  document.getElementById('live').hidden = !connected || Object.values(toasts).some((t) => t.classList.contains('error'));
+}
+
+const timeline = document.getElementById('timeline');
+const gridEl = document.getElementById('grid');
+const eventsEl = document.getElementById('events');
+const nowEl = document.getElementById('now');
+const alldayEl = document.getElementById('allday');
+
+// Events arrive in their Google colour; each card shows it as a tinted fill with a solid edge.
+const tint = getComputedStyle(document.documentElement).getPropertyValue('--tint').trim() || '0.2';
+function withAlpha(color, alpha) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(color || '');
+  if (!m) return color;
+  const n = parseInt(m[1], 16);
+  return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+let events = [];   // { title, feed, start: Date, end: Date, allDay, color }
+
+function card(ev, cls = '') {
+  const el = document.createElement('div');
+  el.className = 'ev ' + cls + (/ - Cancelled$/.test(ev.title) ? ' past cancelled' : '');
+  const color = ev.color || '#4c6ef5';
+  el.style.setProperty('--ev', color);
+  el.style.setProperty('--ev-tint', withAlpha(color, tint));
+  const title = document.createElement('span');
+  title.className = 'ev-title';
+  title.textContent = ev.title;
+  el.append(title);
+  if (!ev.allDay) {
+    const time = document.createElement('span');
+    time.className = 'ev-time';
+    time.textContent = fmtTime(ev.start) + ' – ' + fmtTime(ev.end);
+    el.append(time);
+  }
+  return el;
+}
+
+// Side-by-side lanes for overlapping events, like any day view.
+function layout(list) {
+  const placed = [];
+  let cluster = [], clusterEnd = 0;
+  const flush = () => {
+    const lanes = [];
+    for (const ev of cluster) {
+      let lane = lanes.findIndex((end) => end <= ev.start);
+      if (lane < 0) { lane = lanes.length; lanes.push(0); }
+      lanes[lane] = ev.end;
+      placed.push({ ev, lane });
+    }
+    for (const p of placed.slice(placed.length - cluster.length)) p.lanes = lanes.length;
+    cluster = [];
+  };
+  for (const ev of [...list].sort((a, b) => a.start - b.start || b.end - a.end)) {
+    if (cluster.length && ev.start >= clusterEnd) flush();
+    cluster.push(ev);
+    clusterEnd = Math.max(clusterEnd, +ev.end);
+  }
+  if (cluster.length) flush();
+  return placed;
+}
+
+// The view can sit at any time: a double press of left or right moves a day, up and down scroll the hours (in the week grid the arrows move the highlighted day).
+// Everything returns to now after a few idle minutes.
+const DAY = 24 * HOUR;
+const MINUTE = 60 * 1000;
+const RETURN_AFTER_MS = 5 * 60 * 1000;
+let offsetMs = 0;
+let view = 'day';
+let returnTimer = null;
+const todayButton = document.getElementById('today');
+const calEl = document.getElementById('cal');
+const weekEl = document.getElementById('week');
+const viewTime = (real = new Date()) => new Date(+real + offsetMs);
+function navigate() {
+  clearTimeout(returnTimer);
+  if (offsetMs || view !== 'day') returnTimer = setTimeout(() => { view = 'day'; offsetMs = 0; navigate(); focusEl(timeline); }, RETURN_AFTER_MS);
+  todayButton.hidden = offsetMs === 0;
+  document.body.dataset.when = offsetMs === 0 ? 'now' : offsetMs < 0 ? 'past' : 'future';
+  calEl.classList.toggle('week-mode', view === 'week');
+  showTime(new Date());
+  render();
+  if (view === 'day' && !focusables().includes(document.activeElement)) focusEl(timeline);
+}
+// The header follows the time in view: its weekday, date and clock move with the bar.
+function showTime(real) {
+  const t = viewTime(real);
+  document.getElementById('weekday').textContent = view === 'week' ? 'Week of' : t.toLocaleDateString([], { weekday: 'long' });
+  document.getElementById('date').textContent = (view === 'week' ? startOfWeek(t) : t).toLocaleDateString([], { month: 'long', day: 'numeric' });
+  document.getElementById('clock').textContent = fmtTime(t);
+}
+function shiftTime(ms) { offsetMs += ms; navigate(); }
+function shiftDays(n) { shiftTime(n * DAY); }
+function goToday() { offsetMs = 0; navigate(); }
+function setView(v) { view = v; navigate(); }
+todayButton.addEventListener('click', goToday);
+
+// Calendars are the feeds named in feeds.json; hidden ones are remembered on this screen.
+const calendarOf = (ev) => ev.feed;
+let hiddenCalendars = new Set();
+try { hiddenCalendars = new Set(JSON.parse(localStorage.getItem('hiddenCalendars') || '[]')); } catch {}
+function toggleCalendar(name) {
+  if (!hiddenCalendars.delete(name)) hiddenCalendars.add(name);
+  try { localStorage.setItem('hiddenCalendars', JSON.stringify([...hiddenCalendars])); } catch {}
+  render();
+}
+const shown = () => events.filter((ev) => !hiddenCalendars.has(calendarOf(ev)));
+
+function startOfWeek(d) {
+  const monday = new Date(d);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  return monday;
+}
+
+// Seven squares, Monday to Sunday, for the week holding the day in view; the eighth names the week.
+function renderWeek(real) {
+  const monday = startOfWeek(viewTime(real));
+  const today = localDate(real);
+  const picked = localDate(viewTime(real));
+  const cells = [];
+  for (let i = 0; i < 7; i++) {
+    const start = new Date(monday);
+    start.setDate(monday.getDate() + i);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 1);
+    const cell = document.createElement('div');
+    cell.className = 'day' + (localDate(start) === today ? ' today' : '') + (localDate(start) === picked ? ' selected' : '');
+    const head = document.createElement('h3');
+    head.textContent = start.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    cell.append(head);
+    const dayEvents = shown()
+      .filter((ev) => (ev.allDay ? localDate(ev.start) <= localDate(start) && localDate(start) < localDate(ev.end) : ev.start < end && ev.end > start))
+      .sort((a, b) => (b.allDay - a.allDay) || (a.start - b.start));
+    cell.append(...dayEvents.map((ev) => card(ev, (ev.end <= real ? 'past ' : '') + 'short')));
+    cells.push(cell);
+  }
+  const label = document.createElement('div');
+  label.className = 'day week-label';
+  label.textContent = 'Week of ' + monday.toLocaleDateString([], { month: 'long', day: 'numeric' });
+  cells.push(label);
+  weekEl.replaceChildren(...cells);
+}
+
+function render() {
+  const real = new Date();
+  drawTasks();
+  if (view === 'week') { renderWeek(real); return; }
+  const now = viewTime(real);
+  const height = timeline.clientHeight;
+  const pxPerMs = height / (HOURS_VISIBLE * HOUR);
+  const y = (t) => height / 2 + (t - now) * pxPerMs;
+  const from = new Date(+now - (HOURS_VISIBLE / 2 + 1) * HOUR);
+  const to = new Date(+now + (HOURS_VISIBLE / 2 + 1) * HOUR);
+
+  nowEl.style.top = height / 2 + 'px';
+  const labelRoom = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.5;
+
+  const hours = [];
+  const h = new Date(from);
+  h.setMinutes(0, 0, 0);
+  for (; h <= to; h.setHours(h.getHours() + 1)) {
+    const line = document.createElement('div');
+    line.className = 'hour';
+    line.style.top = y(h) + 'px';
+    const label = document.createElement('span');
+    label.textContent = fmtTime(h);
+    if (y(h) < labelRoom) label.hidden = true;   // the panel's top edge would cut it in half
+    line.append(label);
+    if (h.getHours() === 0) {
+      line.classList.add('midnight');
+      const day = document.createElement('b');
+      day.textContent = h.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      line.append(day);
+    }
+    hours.push(line);
+  }
+  gridEl.replaceChildren(...hours);
+
+  const timed = shown().filter((ev) => !ev.allDay && ev.end > from && ev.start < to);
+  const minH = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5;
+  const cards = layout(timed).map(({ ev, lane, lanes }) => {
+    const top = y(ev.start), bottom = y(ev.end);
+    const h = Math.max(bottom - top - 2, minH);
+    const el = card(ev, (ev.end <= real ? 'past ' : '') + (h < minH * 1.6 ? 'short' : ''));
+    el.style.top = top + 1 + 'px';
+    el.style.height = h + 'px';
+    el.style.left = `calc(${(lane / lanes) * 100}% + ${lane ? 2 : 0}px)`;
+    el.style.width = `calc(${100 / lanes}% - ${lane ? 2 : 0}px)`;
+    return el;
+  });
+  eventsEl.replaceChildren(...cards);
+
+  const today = localDate(now);
+  const allday = shown().filter((ev) => ev.allDay && localDate(ev.start) <= today && today < localDate(ev.end));
+  alldayEl.replaceChildren(...allday.map((ev) => card(ev)));
+}
+
+const taskList = document.getElementById('task-list');
+const taskNote = document.getElementById('task-note');
+const taskCount = document.getElementById('task-count');
+function setTaskNote(text, alert = false) { taskNote.textContent = text; taskNote.classList.toggle('alert', alert); }
+let tasks = { items: [] };
+const pendingTasks = new Map();   // to-do id → the done state sent to Wave, until the stream shows it
+// The server gives every to-do a deadline: the day it was made before noon, the next day from noon on.
+const taskDay = (t) => t.due;
+// Everything stays on the list except done to-dos whose deadline is before the day in view.
+function dayTasks() {
+  const day = localDate(viewTime());
+  return tasks.items.filter((t) => !(t.done && taskDay(t) < day));
+}
+function taskRow(task) {
+  const li = document.createElement('li');
+  li.className = pendingTasks.has(task.id) ? 'pending' : task.done ? 'done' : '';
+  li.tabIndex = 0;
+  li.dataset.task = task.id;
+  const check = document.createElement('span');
+  check.className = 'check';
+  check.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const body = document.createElement('div');
+  const text = document.createElement('div');
+  text.className = 'task-text';
+  text.textContent = task.text;
+  const meeting = document.createElement('div');
+  meeting.className = 'meta';
+  meeting.textContent = task.meeting || '';
+  const due = taskDay(task), today = localDate();
+  const overdue = !task.done && due < today;
+  const deadline = document.createElement('div');
+  deadline.className = 'meta' + (overdue ? ' overdue' : '');
+  deadline.textContent = (overdue ? 'Overdue ' : 'Due ') + (due === today ? 'today'
+    : new Date(due + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }));
+  body.append(text, meeting, deadline);
+  li.append(check, body);
+  li.addEventListener('click', () => toggleTask(task));
+  return li;
+}
+function drawTasks() {
+  const list = dayTasks();
+  // Redrawing replaces the rows, so a focused to-do gets its focus back, or its neighbour does if it left the list.
+  // A to-do whose tick just saved moves to its new place without the focus, which stays on the row now in its slot.
+  const kept = document.activeElement?.dataset?.task;
+  const saved = document.activeElement?.classList?.contains('pending');
+  const at = [...taskList.children].indexOf(document.activeElement);
+  taskList.replaceChildren(...list.map(taskRow));
+  if (kept) {
+    const rows = [...taskList.children];
+    const row = rows.find((li) => li.dataset.task === kept);
+    focusEl((row && !(saved && !row.classList.contains('pending')) ? row : null) || rows[Math.min(at, rows.length - 1)] || timeline);
+  }
+  taskCount.textContent = list.filter((t) => !t.done).length || '';
+  const loading = !tasks.fetched_at && !tasks.error;
+  taskNote.classList.toggle('loading', loading);
+  document.getElementById('tasks').classList.toggle('loading', loading);
+  setTaskNote(tasks.fetched_at && !list.length ? 'Nothing to do' : '');
+}
+// A screen may tick to-dos only with the server's write key, handed over once as #key=… in its address and kept here.
+let writeKey = '';
+try {
+  const m = /[#&]key=([^&]+)/.exec(location.hash);
+  if (m) { localStorage.setItem('writeKey', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname + location.search); }
+  writeKey = localStorage.getItem('writeKey') || '';
+} catch {}
+// The circle spins until the stream brings the item back with its new state; a refused change puts it back as it was.
+function toggleTask(task) {
+  if (pendingTasks.has(task.id)) return;
+  const done = !task.done;
+  pendingTasks.set(task.id, done);
+  drawTasks();
+  fetch(`/tasks/${encodeURIComponent(task.session)}/${encodeURIComponent(task.id)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Rundown-Key': writeKey }, body: JSON.stringify({ done }),
+  })
+    .then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'HTTP ' + r.status); })
+    .catch((err) => { pendingTasks.delete(task.id); drawTasks(); toast('task', "Couldn't update the to-do: " + err.message); });
+}
+// Focus is the browser's own. The timeline, the Now button and each to-do take it, and the arrows move it to the nearest one
+// in that direction, the way a page moves between its controls.
+const focusEl = (el) => el.focus({ preventScroll: true });
+const focusables = () => [timeline, todayButton, ...taskList.children].filter((el) => el.offsetParent !== null);
+const focused = () => (focusables().includes(document.activeElement) ? document.activeElement : timeline);
+let cameFrom = null;   // where Up to the Now button came from, so Down goes back there: 'timeline' or a to-do id
+const resolve = (ref) => (ref === 'timeline' ? timeline : [...taskList.children].find((li) => li.dataset.task === ref));
+function focusTasks() {
+  const rows = [...taskList.children];
+  if (!rows.length) { toast('task', 'Nothing to do'); return; }
+  focusEl(rows.find((li) => !li.classList.contains('done')) || rows[0]);
+}
+function moveFocus(dir) {
+  const at = focused();
+  if (at === todayButton && dir === 'down' && resolve(cameFrom)?.offsetParent) { focusEl(resolve(cameFrom)); return; }
+  if (at === timeline && dir === 'right') { focusTasks(); return; }
+  const from = at.getBoundingClientRect();
+  const cx = (r) => (r.left + r.right) / 2, cy = (r) => (r.top + r.bottom) / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of focusables()) {
+    if (el === at) continue;
+    const r = el.getBoundingClientRect();
+    const dx = cx(r) - cx(from), dy = cy(r) - cy(from);
+    const ahead = { left: -dx, right: dx, up: -dy, down: dy }[dir];
+    if (ahead <= 0) continue;
+    const score = ahead + 2 * (dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx));
+    if (score < bestScore) { best = el; bestScore = score; }
+  }
+  if (!best) return;
+  if (best === todayButton) cameFrom = at === timeline ? 'timeline' : at.dataset.task;
+  focusEl(best);
+}
+// The server streams everything the board shows, on connect and again on every change. Nothing here polls.
+const parseTime = (s, allDay) => allDay && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00') : new Date(s);   // all-day dates are local
+function showTasks(t) {
+  tasks = t;
+  for (const [id, done] of pendingTasks) {
+    const item = t.items.find((i) => i.id === id);
+    if (!item || item.done === done) pendingTasks.delete(id);
+  }
+  toast('wave', t.error || '', 'error');
+  drawTasks();
+}
+
+let shownMinute = -1;
+function tick() {
+  const now = new Date();
+  showTime(now);
+  if (now.getMinutes() !== shownMinute) { shownMinute = now.getMinutes(); render(); }
+}
+document.body.dataset.when = 'now';
+timeline.tabIndex = 0;
+focusEl(timeline);
+tick();
+setInterval(tick, 1000);
+// Re-lay out whenever the timeline's box changes size (window resize, web font arriving, all-day strip appearing).
+new ResizeObserver(render).observe(timeline);
+let resyncing = false;
+const stream = new EventSource('/stream');
+stream.onerror = () => { connected = false; toast('connection', 'Connection lost · reconnecting', 'error'); updateLive(); };
+let build = null;
+stream.onmessage = (e) => {
+  const snap = JSON.parse(e.data);
+  if (build && snap.build !== build) { location.reload(); return; }
+  build = snap.build;
+  events = snap.events.map((ev) => ({ title: ev.title, feed: ev.feed, allDay: !!ev.allDay, color: ev.color,
+    start: parseTime(ev.start, ev.allDay), end: parseTime(ev.end, ev.allDay) }));
+  render();
+  showTasks(snap.tasks);
+  toast('connection', '');
+  toast('calendar', snap.error ? 'Calendar: ' + snap.error : '', 'error');
+  if (resyncing && snap.loaded) { resyncing = false; toast('resync', 'Up to date', 'ok'); }
+  connected = snap.loaded;
+  updateLive();
+};
+
+function resync() {
+  resyncing = true;
+  toast('resync', 'Resyncing', 'busy');
+  fetch('/resync', { method: 'POST' })
+    .then((r) => { if (r.status === 429) { resyncing = false; toast('resync', 'Resynced moments ago'); } })
+    .catch(() => toast('resync', 'Resync failed', 'error'));
+}
+
+// The speed dial: actions stack above the cog, nearest first. Up and down move the highlight, OK runs it, Back closes.
+const ICONS = {
+  day: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h8"/>',
+  week: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h1M11.5 14h1M15 14h1M8 17h1M11.5 17h1"/>',
+  now: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+  calendars: '<path d="M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5"/>',
+  resync: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  todo: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.5 2.5 4.5-5"/>',
+  on: '<path d="M5 12l4 4 10-10"/>',
+  off: '<circle cx="12" cy="12" r="7"/>',
+};
+const dialEl = document.getElementById('dial');
+const dialActions = document.getElementById('dial-actions');
+let dialOpen = false, dialPage = 'main', dialIndex = 0, dialTimer = null;
+function dialItems() {
+  if (dialPage === 'calendars') {
+    const names = [...new Set(events.map(calendarOf))].sort();
+    return [{ label: 'Back', icon: 'back', run: () => { dialPage = 'main'; dialIndex = 3; drawDial(); } },
+      ...names.map((n) => ({ label: n, icon: hiddenCalendars.has(n) ? 'off' : 'on', off: hiddenCalendars.has(n),
+        run: () => { toggleCalendar(n); drawDial(); } }))];
+  }
+  return [
+    { label: 'To-dos', icon: 'todo', run: () => { closeDial(); focusTasks(); } },
+    view === 'day' ? { label: 'Week view', icon: 'week', run: () => { setView('week'); closeDial(); } }
+                   : { label: 'Day view', icon: 'day', run: () => { setView('day'); closeDial(); } },
+    { label: 'Now', icon: 'now', run: () => { goToday(); closeDial(); } },
+    { label: 'Calendars', icon: 'calendars', run: () => { dialPage = 'calendars'; dialIndex = 0; drawDial(); } },
+    { label: 'Resync', icon: 'resync', run: () => { resync(); closeDial(); } },
+  ];
+}
+function drawDial() {
+  const items = dialItems();
+  dialIndex = Math.min(dialIndex, items.length - 1);
+  dialActions.replaceChildren(...items.map((it, i) => {
+    const row = document.createElement('div');
+    row.className = 'dial-item' + (i === dialIndex ? ' selected' : '') + (it.off ? ' off' : '');
+    row.style.setProperty('--i', i);
+    row.innerHTML = `<span></span><i><svg viewBox="0 0 24 24">${ICONS[it.icon]}</svg></i>`;
+    row.querySelector('span').textContent = it.label;
+    row.addEventListener('click', () => { dialIndex = i; it.run(); });
+    return row;
+  }));
+  clearTimeout(dialTimer);
+  dialTimer = setTimeout(closeDial, 30 * 1000);
+}
+function openDial() { dialOpen = true; dialPage = 'main'; dialIndex = 0; drawDial(); requestAnimationFrame(() => dialEl.classList.add('open')); }
+function closeDial() { dialOpen = false; clearTimeout(dialTimer); dialEl.classList.remove('open'); }
+document.getElementById('dial-fab').addEventListener('click', () => (dialOpen ? closeDial() : openDial()));
+// The TV app forwards the remote's Back button as this event.
+function back() {
+  if (dialOpen) closeDial();
+  else if (focused() !== timeline) focusEl(timeline);
+  else goToday();
+}
+addEventListener('remoteback', back);
+
+// OK: a tap goes back to now (or runs the highlighted action), two quick taps also resync, a long press opens the dial.
+const DOUBLE_PRESS_MS = 500;
+const LONG_PRESS_MS = 600;
+let lastOk = 0, okTimer = null, okLong = false, okDown = false;
+// Android TV's WebView repeats a held key as fresh key-downs, so a key counts as held until its key-up arrives.
+const heldKeys = new Set();
+const lastPress = {};   // key → time of its last fresh press, for double presses
+let arrowTimer = null;
+// Holding up or down scrolls faster the longer it is held: 5 minutes a step, growing to an hour.
+let held = 0;
+const scrollStep = () => Math.min(HOUR, 5 * MINUTE * 1.2 ** held);
+const isOk = (e) => ['Enter', ' ', 'NumpadEnter'].includes(e.key);
+document.addEventListener('keydown', (e) => {
+  const fresh = !heldKeys.has(e.key);
+  heldKeys.add(e.key);
+  const double = fresh && e.timeStamp - (lastPress[e.key] ?? -Infinity) < DOUBLE_PRESS_MS;
+  if (fresh) lastPress[e.key] = double ? -Infinity : e.timeStamp;
+  if (isOk(e)) {
+    e.preventDefault();
+    // A held key sends more key-downs (Android TV's WebView does not mark them as repeats); the first one counts as a long press.
+    if (okDown) {
+      if (!okLong) { clearTimeout(okTimer); okLong = true; dialOpen ? closeDial() : openDial(); }
+      return;
+    }
+    okDown = true;
+    okLong = false;
+    okTimer = setTimeout(() => { okLong = true; dialOpen ? closeDial() : openDial(); }, LONG_PRESS_MS);
+    return;
+  }
+  if (e.key === 'Escape') { back(); return; }
+  if (dialOpen) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const n = dialItems().length;
+      dialIndex = (dialIndex + (e.key === 'ArrowUp' ? 1 : n - 1)) % n;
+      drawDial();
+    }
+    return;
+  }
+  if (!e.key.startsWith('Arrow')) return;
+  e.preventDefault();
+  const dir = e.key.slice(5).toLowerCase();   // up, down, left or right
+  // In the week grid the arrows move the highlighted day: a row is four squares.
+  if (view === 'week') { shiftDays({ left: -1, right: 1, up: -4, down: 4 }[dir]); return; }
+  if (dir === 'left' || dir === 'right') {
+    if (!fresh) return;   // holding left or right does nothing more than the first press
+    // A quick second press moves a day and leaves the focus alone; a single press moves the focus once no second one follows.
+    clearTimeout(arrowTimer);
+    if (double) { shiftDays(dir === 'left' ? -1 : 1); return; }
+    arrowTimer = setTimeout(() => moveFocus(dir), DOUBLE_PRESS_MS);
+    return;
+  }
+  if (focused() !== timeline) { moveFocus(dir); return; }
+  // On the timeline up and down scroll the hours. A double press of up, away from now, takes back the first press's
+  // scroll and moves the focus up to the Now button.
+  if (double && dir === 'up' && offsetMs + 5 * MINUTE !== 0) {
+    shiftTime(5 * MINUTE);
+    moveFocus('up');
+    return;
+  }
+  held = fresh ? 0 : held + 1;
+  shiftTime((dir === 'up' ? -1 : 1) * scrollStep());
+});
+document.addEventListener('keyup', (e) => {
+  heldKeys.delete(e.key);
+  if (!isOk(e)) return;
+  e.preventDefault();
+  okDown = false;
+  clearTimeout(okTimer);
+  if (okLong) return;
+  if (dialOpen) { dialItems()[dialIndex].run(); return; }
+  const at = focused();
+  if (at === todayButton) { goToday(); focusEl(resolve(cameFrom) || timeline); return; }
+  if (at.dataset.task) {
+    const task = tasks.items.find((t) => t.id === at.dataset.task);
+    if (task) toggleTask(task);
+    return;
+  }
+  if (view === 'week') { setView('day'); return; }   // open the highlighted day
+  goToday();
+  const double = e.timeStamp - lastOk < DOUBLE_PRESS_MS;
+  lastOk = double ? 0 : e.timeStamp;
+  if (double) resync();
+});
+
+// Reload only once the server answers, so a reload during a network drop never strands the TV on a browser error page.
+async function reloadWhenReachable() {
+  try { if ((await fetch('/health', { cache: 'no-store' })).ok) { location.reload(); return; } } catch {}
+  setTimeout(reloadWhenReachable, RETRY_MS);
+}
+setTimeout(reloadWhenReachable, RELOAD_MS);
+
+// Hold a screen wake lock so the TV does not sleep or start its screensaver while the page is up.
+async function keepAwake() {
+  try { if (navigator.wakeLock && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch {}
+}
+keepAwake();
+document.addEventListener('visibilitychange', keepAwake);
+setInterval(keepAwake, 60 * 1000);
+</script>
+</body>
+</html>

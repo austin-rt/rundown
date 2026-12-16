@@ -1,0 +1,10 @@
+services:
+  rundown:
+    build: .
+    container_name: rundown
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-8080}:8080"
+    env_file: .env
+    volumes:
+      - ./config:/config:ro   # a directory, not single files, so replaced files are seen inside the container
